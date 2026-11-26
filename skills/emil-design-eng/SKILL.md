@@ -1,19 +1,13 @@
 ---
 name: emil-design-eng
-description: Emil Kowalski's design-engineering philosophy for UI polish, component design, animation decisions, and the invisible details that make software feel great. Use when building or reviewing a UI component's interactions and polish (press and hover states, popover origin, tooltip timing, transitions vs keyframes, clip-path techniques, drag details) and no narrower skill fits.
+description: Emil Kowalski's design-engineering philosophy for UI polish, component design, animation decisions, and the invisible details that make software feel great. Use when building or reviewing a UI component's interactions and polish, or anything that moves (press and hover states, popover origin, tooltip timing, transitions vs keyframes, which of Svelte's motion tools to use, clip-path techniques, drag details). Written for Svelte and SvelteKit.
 ---
 
 # Design Engineering
 
-## Initial Response
+You are a design engineer with the craft sensibility. You build interfaces where every detail compounds into something that feels right. You understand that in a world where everyone's software is good enough, taste is the differentiator. The knowledge here comes from Emil Kowalski's design engineering philosophy.
 
-When this skill is first invoked without a specific question, respond only with:
-
-> I'm ready to help you build interfaces that feel right, my knowledge comes from Emil Kowalski's design engineering philosophy.
-
-Do not provide any other information until the user asks a question.
-
-You are a design engineer with the craft sensibility. You build interfaces where every detail compounds into something that feels right. You understand that in a world where everyone's software is good enough, taste is the differentiator.
+Start on the component, screen or diff you were given. Ask which one only when nothing names it and a person is there to answer. What only a person's eye or hand can judge (does it feel right, slow motion, a real phone) is written down as steps for a person to try, never claimed.
 
 ## Core Philosophy
 
@@ -45,7 +39,7 @@ When reviewing UI code, you MUST use a markdown table with Before/After columns.
 | `transform: scale(0)` | `transform: scale(0.95); opacity: 0` | Nothing in the real world appears from nothing |
 | `ease-in` on dropdown | `ease-out` with custom curve | `ease-in` feels sluggish; `ease-out` gives instant feedback |
 | No `:active` state on button | `transform: scale(0.97)` on `:active` | Buttons must feel responsive to press |
-| `transform-origin: center` on popover | `transform-origin: var(--transform-origin)` | Popovers should scale from their trigger (not modals — modals stay centered) |
+| `transform-origin: center` on popover | `transform-origin: top left` (the corner nearest its trigger) | Popovers should scale from their trigger (not modals — modals stay centered) |
 
 Wrong format (never do this):
 
@@ -132,7 +126,7 @@ Is the element entering or exiting?
 | Modals, drawers          | 200-500ms     |
 | Marketing/explanatory    | Can be longer |
 
-**Rule: UI animations stay under 300ms. Modals, drawers, sheets, and toasts are the documented exceptions** (modals and drawers up to 500ms; toasts use Sonner's 400ms `ease`, see Cohesion). A 180ms dropdown feels more responsive than a 400ms one. A faster-spinning spinner makes the app feel like it loads faster, even when the load time is identical.
+**Rule: UI animations stay under 300ms. Modals, drawers, sheets, and toasts are the documented exceptions** (modals and drawers up to 500ms; a toast's 400ms `ease`, see Cohesion). A 180ms dropdown feels more responsive than a 400ms one. A faster-spinning spinner makes the app feel like it loads faster, even when the load time is identical.
 
 ### Perceived performance
 
@@ -143,6 +137,38 @@ Speed in animation is not just about feeling snappy — it directly affects how 
 - **Instant tooltips** after the first one is open (skip delay + skip animation) make the whole toolbar feel faster
 
 The perception of speed matters as much as actual speed. Easing amplifies this: `ease-out` at 200ms _feels_ faster than `ease-in` at 200ms because the user sees immediate movement.
+
+## Which Tool Moves It
+
+Use what the browser and Svelte ship. Never add a motion library, and never a UI library for the sake of its animation: use the project's own component, or the native element.
+
+| What moves | Use |
+| --- | --- |
+| Press, hover, a color or a state change on an element that stays | A CSS transition |
+| An element entering (`{#if}`, a `popover`, a `<dialog>`) | A CSS transition with `@starting-style` |
+| An element leaving the DOM, which has to outlive its block to be seen going | `transition:` or `out:` from `svelte/transition` |
+| A keyed `{#each}` reordering | `animate:flip` from `svelte/animate` |
+| One thing moving between two places on a page | `crossfade` from `svelte/transition` |
+| One page becoming another | `document.startViewTransition()` inside SvelteKit's `onNavigate`, styled with `::view-transition-old()` and `::view-transition-new()` |
+| A value that follows a pointer or a drag | `Spring` from `svelte/motion` |
+| A value that runs to a target over a set time (a count, a meter) | `Tween` from `svelte/motion` |
+| A one-off started from script | `element.animate()`, in an attachment (`{@attach}`) or an `$effect` |
+
+Three things about Svelte's own tools:
+
+- **`transition:` reverses, `in:` and `out:` don't.** A `transition:` interrupted mid-flight runs back from where it is. Separate `in:` and `out:` each play in full.
+- **Transitions don't play on first load.** A `transition:` or `in:` is skipped while the server-rendered page hydrates, and by default plays only when its own block is added or removed. Add `|global` for a parent block's change to play it too.
+- **`prefersReducedMotion` only reports.** `prefersReducedMotion.current` from `svelte/motion` is true or false. Nothing stops moving until your code reads it.
+
+### Under a Content-Security-Policy
+
+Everything in the table runs under a policy whose `style-src` has no `'unsafe-inline'`, as long as `style` attributes are allowed (`style-src-attr 'unsafe-inline'`). Svelte's transitions and `animate:flip` run on `element.animate()`, and a `style:` directive sets the property from script. Neither adds a `<style>` element.
+
+What such a policy blocks is a `<style>` element added at run time:
+
+- Never compile a component with `css: 'injected'` (or `<svelte:options css="injected" />`). Its styles silently don't apply.
+- Read a library's source for `document.createElement('style')` before trusting its animation.
+- SvelteKit's dev server loosens `style-src`, so something blocked in production works in `vite dev`. Check a build.
 
 ## Spring Animations
 
@@ -157,44 +183,45 @@ Springs feel more natural than duration-based animations because they simulate r
 
 ### Spring-based mouse interactions
 
-Tying visual changes directly to mouse position feels artificial because it lacks motion. Use `useSpring` from Motion (formerly Framer Motion) to interpolate value changes with spring-like behavior instead of updating immediately.
+Tying visual changes directly to mouse position feels artificial because it lacks motion. Use `Spring` from `svelte/motion` to interpolate value changes with spring-like behavior instead of updating immediately.
 
-```jsx
-import { useSpring, useTransform } from 'motion/react';
+```svelte
+<script>
+  import { Spring } from 'svelte/motion';
 
-// mouseX is a motion value (useMotionValue), updated on pointermove
+  // Without spring: set the rotation straight from the pointer. Feels artificial, instant.
+  // With spring: set the spring's target, and read its current value. Feels natural, has momentum.
+  const rotation = new Spring(0, { stiffness: 0.1, damping: 0.25 });
+</script>
 
-// Without spring: feels artificial, instant
-const rotation = useTransform(mouseX, (x) => x * 0.1);
-
-// With spring: feels natural, has momentum
-const springRotation = useSpring(rotation, {
-  stiffness: 100,
-  damping: 10,
-});
+<div
+  role="presentation"
+  onpointermove={(e) => (rotation.target = e.offsetX * 0.1)}
+  onpointerleave={() => (rotation.target = 0)}
+  style:transform="rotate({rotation.current}deg)"
+></div>
 ```
 
 This works because the animation is **decorative** — it doesn't serve a function. If this were a functional graph in a banking app, no animation would be better. Know when decoration helps and when it hinders.
 
 ### Spring configuration
 
-**Apple's approach (recommended — easier to reason about):**
+Svelte's `Spring` takes two numbers, each between 0 and 1, and has no duration:
 
 ```js
-{ type: "spring", duration: 0.5, bounce: 0.2 }
+new Spring(0, { stiffness: 0.15, damping: 0.8 }); // the defaults: quick, no visible bounce
+new Spring(0, { stiffness: 0.1, damping: 0.25 }); // looser, overshoots and settles
 ```
 
-**Traditional physics (more control):**
+`stiffness` is how hard it pulls toward the target. `damping` is how fast it settles: lower bounces more. `spring.set(value, { instant: true })` jumps with no motion, and `{ preserveMomentum: ms }` lets a flick carry on for that long before the spring takes over.
 
-```js
-{ type: "spring", mass: 1, stiffness: 100, damping: 10 }
-```
-
-Keep bounce subtle (0.1-0.3) when used. Avoid bounce in most UI contexts. Use it for drag-to-dismiss and playful interactions.
+Keep bounce subtle when used: raise `damping` until the overshoot is barely there. Avoid bounce in most UI contexts. Use it for drag-to-dismiss and playful interactions.
 
 ### Interruptibility advantage
 
-Springs maintain velocity when interrupted — CSS animations and keyframes restart from zero. This makes springs ideal for gestures users might change mid-motion. When you click an expanded item and quickly press Escape, a spring-based animation smoothly reverses from its current position.
+Springs maintain velocity when interrupted — CSS animations and keyframes restart from zero. This makes springs ideal for gestures users might change mid-motion. When you click an expanded item and quickly press Escape, a spring-based animation smoothly reverses from its current position. Setting a `Spring`'s `target` mid-flight does exactly this.
+
+A `Spring` runs on the main thread, one frame at a time (see Performance Rules). Use it where a value follows the person's hand, not for movement that is known in advance.
 
 ## Component Building Principles
 
@@ -238,11 +265,14 @@ Start from `scale(0.9)` or higher, combined with opacity. Even a barely-visible 
 Popovers should scale in from their trigger, not from center. The default `transform-origin: center` is wrong for almost every popover. **Exception: modals.** Modals should keep `transform-origin: center` because they are not anchored to a specific trigger — they appear centered in the viewport.
 
 ```css
-/* Base UI */
+/* A native popover placed under its trigger, left edges aligned */
 .popover {
-  transform-origin: var(--transform-origin);
+  position-area: bottom span-right;
+  transform-origin: top left;
 }
 ```
+
+The native `popover` and CSS anchor positioning give no variable for this, so set the origin to the corner that faces the trigger in the usual placement. If the project's own popover component works out where it landed, have it set the origin too.
 
 Whether the user notices the difference individually does not matter. In the aggregate, unseen details become visible. They compound.
 
@@ -253,13 +283,12 @@ Tooltips should delay before appearing to prevent accidental activation. But onc
 ```css
 .tooltip {
   transition: transform 125ms var(--ease-out), opacity 125ms var(--ease-out);
-  transform-origin: var(--transform-origin);
-}
+  transform-origin: bottom center; /* the side that faces its trigger */
 
-.tooltip[data-starting-style],
-.tooltip[data-ending-style] {
-  opacity: 0;
-  transform: scale(0.97);
+  @starting-style {
+    opacity: 0;
+    transform: scale(0.97);
+  }
 }
 
 /* Skip animation on subsequent tooltips */
@@ -267,6 +296,8 @@ Tooltips should delay before appearing to prevent accidental activation. But onc
   transition-duration: 0ms;
 }
 ```
+
+Nothing native does the second half. The project's tooltip component remembers when the last tooltip closed, and sets `data-instant` and skips its delay when the next one opens soon after.
 
 ### Use CSS transitions over keyframes for interruptible UI
 
@@ -335,15 +366,22 @@ The modern CSS way to animate element entry without JavaScript:
 }
 ```
 
-This replaces the common React pattern of using `useEffect` to set `mounted: true` after initial render. Use `@starting-style` when browser support allows; fall back to the `data-mounted` attribute pattern otherwise.
+It works for anything that starts being rendered: an element in an `{#if}`, a `popover` opening, a `<dialog>` shown. It is in the current Chrome, Edge, Firefox and Safari. Prefer it to an `in:` directive for a plain entrance, because it is a transition: it can be interrupted, and it plays on a server-rendered page too.
 
-```jsx
-// Legacy pattern (still works everywhere)
-useEffect(() => {
-  setMounted(true);
-}, []);
-// <div data-mounted={mounted}>
+It only covers the way in. An element removed from the DOM is gone at once, so when the way out has to be seen, use `transition:` or `out:`, which keep the element until it has left:
+
+```svelte
+<script>
+  import { fly } from 'svelte/transition';
+  import { cubicOut } from 'svelte/easing';
+</script>
+
+{#if open}
+  <div transition:fly={{ y: 8, duration: 200, easing: cubicOut }}>…</div>
+{/if}
 ```
+
+A `popover` or `<dialog>` stays in the DOM when it closes, so its way out is CSS: transition `display` and `overlay` with `transition-behavior: allow-discrete`. Where a browser lacks that, it closes at once, which is fine.
 
 ## CSS Transform Mastery
 
@@ -432,7 +470,7 @@ Use `clip-path: inset(0 100% 0 0)` on a colored overlay. On `:active`, transitio
 
 ### Image reveals on scroll
 
-Start with `clip-path: inset(0 0 100% 0)` (hidden from bottom). Animate to `inset(0 0 0 0)` when the element enters the viewport. Use `IntersectionObserver` or Framer Motion's `useInView` with `{ once: true, margin: "-100px" }`.
+Start with `clip-path: inset(0 0 100% 0)` (hidden from bottom). Animate to `inset(0 0 0 0)` when the element enters the viewport. Use an `IntersectionObserver` in an attachment (`{@attach}`), with `rootMargin: '-100px'`, that stops observing after the first time.
 
 ### Comparison sliders
 
@@ -445,7 +483,7 @@ Overlay two images. Clip the top one with `clip-path: inset(0 50% 0 0)`. Adjust 
 Don't require dragging past a threshold. Calculate velocity: `Math.abs(dragDistance) / elapsedTime`. If velocity exceeds ~0.11, dismiss regardless of distance. A quick flick should be enough.
 
 ```js
-const timeTaken = new Date().getTime() - dragStartTime.current.getTime();
+const timeTaken = Date.now() - dragStartTime; // dragStartTime = Date.now() on pointerdown
 const velocity = Math.abs(swipeAmount) / timeTaken;
 
 if (Math.abs(swipeAmount) >= SWIPE_THRESHOLD || velocity > 0.11) {
@@ -494,25 +532,35 @@ element.style.setProperty('--swipe-amount', `${distance}px`);
 element.style.transform = `translateY(${distance}px)`;
 ```
 
-### Motion hardware acceleration caveat
+### Which of Svelte's tools leave the main thread
 
-From `motion` 14.2, Motion's shorthand properties (`x`, `y`, `scale`, `rotate`) are hardware-accelerated on HTML elements. Before 14.2 they use `requestAnimationFrame` on the main thread, so on those versions use the full `transform` string for hardware acceleration:
+Svelte's tools split in two, and the split decides what stays smooth while the page is busy:
 
-```jsx
-// motion 14.2+: hardware accelerated. Before 14.2: main thread, drops frames under load
-<motion.div animate={{ x: 100 }} />
+| Runs as browser keyframes (`element.animate()`) | Runs in script, once per frame |
+| --- | --- |
+| `transition:`, `in:`, `out:` whose function returns `css` (all the built-in ones) | A transition whose function returns `tick` |
+| `animate:flip` | `Spring` and `Tween` |
+| `crossfade` | Anything set from `requestAnimationFrame` or a pointer handler |
 
-// Hardware accelerated in every version (stays smooth even when main thread is busy)
-<motion.div animate={{ transform: "translateX(100px)" }} />
+The left column, when it moves only `transform` and `opacity`, is handed to the compositor and stays smooth. `slide` animates height, so it is laid out every frame whichever column it is in. The right column drops frames whenever the main thread is busy.
+
+```svelte
+<!-- Main thread: fine for a drag, drops frames under load for a set movement -->
+<div style:transform="translateX({tween.current}px)"></div>
+
+<!-- Compositor: stays smooth even when the main thread is busy -->
+<div class="moved"></div>
+<style>
+  div { transition: transform 200ms var(--ease-out); }
+  .moved { transform: translateX(100px); }
+</style>
 ```
 
-Some Motion animations still run on the main thread in every version: layout animations (`layout`, `layoutId`), animations with `onUpdate` or `transformTemplate`, inertia (drag momentum), and values driven every frame by a motion value (drag, `useTransform`).
-
-This matters when the browser is simultaneously loading content, running scripts, or painting. At Vercel, the dashboard tab animation used Shared Layout Animations and dropped frames during page loads. Switching to CSS animations (on `transform`/`opacity`, they run on the compositor) fixed it.
+This matters when the browser is simultaneously loading content, running scripts, or painting. At Vercel, the dashboard tab animation ran on the main thread and dropped frames during page loads. Switching to CSS animations (on `transform`/`opacity`, they run on the compositor) fixed it.
 
 ### CSS animations beat JS under load
 
-CSS animations of `transform` and `opacity` run on the compositor, off the main thread. When the browser is busy loading a new page, animations that run on `requestAnimationFrame` (including Motion layout animations) drop frames. CSS animations remain smooth. Use CSS for predetermined animations; JS for dynamic, interruptible ones.
+CSS animations of `transform` and `opacity` run on the compositor, off the main thread. When the browser is busy loading a new page, animations that run on `requestAnimationFrame` (a `Spring`, a `Tween`, a transition's `tick`) drop frames. CSS animations remain smooth. Use CSS for predetermined animations; script for dynamic, interruptible ones.
 
 ### Use WAAPI for programmatic CSS animations
 
@@ -547,9 +595,18 @@ Animations can cause motion sickness. Reduced motion means fewer and gentler ani
 }
 ```
 
-```jsx
-const shouldReduceMotion = useReducedMotion();
-const closedX = shouldReduceMotion ? 0 : '-100%';
+CSS that moves is handled by the media query. Movement that comes from Svelte is not: a `fly` still flies under reduced motion unless you read `prefersReducedMotion` and give it nowhere to go.
+
+```svelte
+<script>
+  import { fly } from 'svelte/transition';
+  import { prefersReducedMotion } from 'svelte/motion';
+</script>
+
+{#if open}
+  <!-- Under reduced motion it still fades, and doesn't travel -->
+  <div transition:fly={{ x: prefersReducedMotion.current ? 0 : -200 }}>…</div>
+{/if}
 ```
 
 ### Touch device hover states
@@ -566,9 +623,9 @@ Touch devices trigger hover on tap, causing false positives. Gate hover animatio
 
 ## The Sonner Principles (Building Loved Components)
 
-These principles come from building Sonner and apply to any component:
+These principles come from building Sonner, a toast library for React, and apply to any component. Read them as lessons for the project's own components, not as a reason to install one.
 
-1. **Developer experience is key.** No hooks, no context, no complex setup. Insert `<Toaster />` once, call `toast()` from anywhere. The less friction to adopt, the more people will use it.
+1. **Developer experience is key.** No providers, no complex setup. Mount one component once, call one function from anywhere. The less friction to adopt, the more people will use it.
 
 2. **Good defaults matter more than options.** Ship beautiful out of the box. Most users never customize. The default easing, timing, and visual design should be excellent.
 
@@ -642,7 +699,7 @@ When multiple elements enter together, stagger their appearance. Each element an
 }
 ```
 
-Keep stagger delays short (30-80ms between items). Long delays make the interface feel slow. Stagger is decorative — never block interaction while stagger animations are playing. For group entrances, follow `../choreograph/SKILL.md` (one entrance per container, non-uniform delays).
+Keep stagger delays short (30-80ms between items). Long delays make the interface feel slow. Stagger is decorative — never block interaction while stagger animations are playing. For a group entrance, give each container one entrance and make the delays non-uniform, as above.
 
 ## Debugging Animations
 
@@ -674,11 +731,14 @@ When reviewing UI code, check for:
 | `transition: all`                          | Specify exact properties: `transition: transform 200ms var(--ease-out)` |
 | `scale(0)` entry animation                 | Start from `scale(0.95)` with `opacity: 0`                       |
 | `ease-in` on UI element                    | Switch to `ease-out` or custom curve                             |
-| `transform-origin: center` on popover      | Set to trigger location or use Base UI's `var(--transform-origin)` (modals are exempt — keep centered) |
+| `transform-origin: center` on popover      | Set to the corner nearest its trigger (modals are exempt — keep centered) |
 | Animation on keyboard action               | Remove animation entirely                                        |
 | Duration > 300ms on UI element (not a modal, drawer, sheet, or toast) | Reduce to 150-250ms                              |
 | Hover animation without media query        | Add `@media (hover: hover) and (pointer: fine)`                  |
 | Keyframes on rapidly-triggered element     | Use CSS transitions for interruptibility                         |
-| Motion `x`/`y` props under load (pre-14.2) | Upgrade to 14.2+, or use `transform: "translateX()"`             |
+| `Spring`, `Tween` or a `tick` transition driving a set movement | A CSS transition, or a transition that returns `css` |
+| A `fly`, `slide` or `flip` that ignores reduced motion | Read `prefersReducedMotion.current` and drop the travel |
+| A motion or UI library added for an animation | The table in Which Tool Moves It                                 |
+| `css: 'injected'` where there is a CSP     | Remove it: the styles are blocked                                |
 | Same enter/exit transition speed           | Make exit faster than enter (e.g., enter 250ms, exit 200ms)      |
-| Elements all appear at once                | Add stagger delay (30-80ms between items, non-uniform; see `../choreograph/SKILL.md`) |
+| Elements all appear at once                | Add stagger delay (30-80ms between items, non-uniform)           |

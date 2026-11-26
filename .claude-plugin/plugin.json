@@ -1,0 +1,18 @@
+{
+  "name": "ui-skills",
+  "version": "0.1.0",
+  "description": "Three of Emil Kowalski's design-engineering skills, ported to Svelte and SvelteKit: worst-case data, the phone pass, and polish and motion.",
+  "author": {
+    "name": "Jared Reyes",
+    "url": "https://github.com/jrey8343"
+  },
+  "homepage": "https://github.com/jrey8343/ui-skills",
+  "repository": "https://github.com/jrey8343/ui-skills",
+  "license": "MIT",
+  "keywords": ["skills", "svelte", "sveltekit", "ui", "design-engineering"],
+  "skills": [
+    "./skills/break-ui",
+    "./skills/emil-design-eng",
+    "./skills/mobile-native"
+  ]
+}

@@ -1,63 +1,35 @@
-<a href="https://aiforui.dev/">
-<img width="360" height="202" alt="opengraph-image 2" src="https://github.com/user-attachments/assets/84fca9a6-0b2b-4927-8f48-f3ce194a5c47" />
-</a>
+# UI skills, for Svelte and SvelteKit
 
-# Skills For Designers and Engineers
+A fork of [`emilkowalski/skills`](https://github.com/emilkowalski/skills), Emil Kowalski's skills for designers and engineers ([aiforui.dev](https://aiforui.dev/)). It holds three of them, ported from React to Svelte 5 and SvelteKit. The ideas and most of the words are his, and his licence and copyright notice stay in `LICENSE`.
 
-[![skills.sh](https://skills.sh/b/emilkowalski/skills)](https://skills.sh/emilkowalski/skills)
+| Skill | What it does |
+| --- | --- |
+| `break-ui` | Feeds a screen its realistic worst-case data behind a dev-only toggle and reports what broke |
+| `mobile-native` | The phone pass: the CSS and meta tags that stop a web app feeling like a website on a phone |
+| `emil-design-eng` | Polish and motion: press and hover states, easing, timing, and when not to animate |
 
-For designers and engineers to help them build better user interfaces.
+Every other upstream skill is deleted from `main`, so nothing unported can be picked. A skill is ported when something first needs it.
 
-Knowing whether you made a right choice when it comes to animations, or design in general, is hard. These skills aim to help you get to those right decisions faster.
+## What the port changed
 
-They are based on my years of experience working at companies like Vercel and Linear.
+- **Svelte and SvelteKit in place of React and Next.js.** Examples are Svelte 5 (runes, attachments) and SvelteKit.
+- **Motion is what Svelte and the browser ship**, never a motion library: CSS transitions, `@starting-style`, view transitions, the Web Animations API, and `svelte/transition`, `svelte/animate` and `svelte/motion`.
+- **No UI library is recommended.** Where upstream names Base UI, Radix, Sonner or Vaul as the thing to use, the port says the project's own component, or the native element.
+- **Nobody has to answer.** Upstream's skills open with a greeting and wait, and `break-ui` stops after its report. Here a skill starts on what it was given, and a run with no person there writes down what it would have asked and carries on.
+- **Each skill's `UPSTREAM.md`** records the upstream commit it was ported from and what was changed, so upstream can be diffed from that commit later.
 
-All the skills here are a side-effect of domain-expertise. AI doesn’t replace such expertise, it amplifies what you can get out of it and makes you way better relative to others.
+## Under a Content-Security-Policy
 
-So learn to code, design, or develop expertise in any other field. It’s extremely valuable.
+Every motion technique the skills recommend was run in Chromium 156 with Svelte 5.57.2 under this policy, and none raised a violation:
 
-You can stay up to date with my skills here:
-
-[Sign Up To The Newsletter](https://aiforui.dev/newsletter)
-
-## Install
-
-```bash
-npx skills@latest add emilkowalski/skills
+```
+default-src 'self'; script-src 'self' 'nonce-…'; style-src 'self'; style-src-attr 'unsafe-inline'
 ```
 
-Every skill page at [aiforui.dev/skills](https://aiforui.dev/skills) shows when to use the skill, an example of the result, and prompts to try.
+That covers `transition:` (`fade`, `fly`, `scale`, `slide`, a custom `css` and a custom `tick`), `crossfade`, `animate:flip`, `Spring` and `Tween` through a `style:` directive and a `style` attribute, `prefersReducedMotion`, a CSS transition, `@keyframes` and `@starting-style` in a component's `<style>` block, `document.startViewTransition()` and `element.animate()`.
 
-## Why use it?
+One thing is blocked: a component compiled with `css: 'injected'`, which adds a `<style>` element at run time. `emil-design-eng` says so. Firefox, Safari and SvelteKit's server rendering were not part of that run.
 
-Agents don’t have great taste
+## Use
 
-I have seen plenty of times that agents don’t pick the right ingredients for an animation. An `ease-in` easing for an enter animation when it’s supposed to be `ease-out` ([here’s why](https://emilkowal.ski/ui/7-practical-animation-tips#4.-choose-the-right-easing)). Or they choose a solid border instead of a semi-transparent shadow for your UIs.
-
-All these small things compound and make your interface either amazing, or just... not that great.
-
-As explained in [Agents with Taste](https://emilkowal.ski/ui/agents-with-taste), these skills list all the little mistakes agents can potentially make and explain how to fix them.
-
-This is your shortcut to great interfaces. A shortcut to stand out in a sea of slop.
-
-## Reference
-
-- **[emil-design-eng](https://aiforui.dev/skills/emil-design-eng)** — The main skill that consists of mostly animation, but also some design advice.
-- **[animate](https://aiforui.dev/skills/animate)** — Builds an animation from scratch while choosing the correct curve, duration, properties, and so on.
-- **[animate-expo](https://aiforui.dev/skills/animate-expo)** — The same bar, for React Native and Expo: gestures, sheets, haptics, screen transitions, and keeping motion off the JS thread.
-- **[review-animations](https://aiforui.dev/skills/review-animations)** — Review your animations in a strict way, based on my rules.
-- **[improve-animations](https://aiforui.dev/skills/improve-animations)** — Audit all the animations in your codebase and get prioritized, self-contained plans that any agent can execute.
-- **[find-animation-opportunities](https://aiforui.dev/skills/find-animation-opportunities)** — Search your UI for places that would genuinely benefit from motion, while also telling you what not to animate.
-- **[remove-animations](https://aiforui.dev/skills/remove-animations)** — The opposite of finding opportunities: remove the animations your app doesn't need, think of motion on keyboard shortcuts, fade-ins on every section, and delay on every tooltip in a group.
-- **[choreograph](https://aiforui.dev/skills/choreograph)** — Coordinate several elements that animate together: what leads, what follows, what runs in parallel, and what shouldn't move at all.
-- **[animation-performance](https://aiforui.dev/skills/animation-performance)** — Fix animations that drop frames. It includes lots of subtle issues that most agents miss.
-- **[animation-vocabulary](https://aiforui.dev/skills/animation-vocabulary)** — Get better animations from an AI by telling it exactly what you want by using the right words.
-- **[apple-design](https://aiforui.dev/skills/apple-design)** — Apple’s principles for interface design and fluid motion, distilled from their WWDC design talks and translated for the web.
-- **[gestures](https://aiforui.dev/skills/gestures)** — Build drag, swipe, and sheet interactions that track the finger 1:1, carry the speed of the release, and can be caught mid-animation.
-- **[pick-ui-library](https://aiforui.dev/skills/pick-ui-library)** — Have your agent pick the right library for the task based on libraries I use and trust, instead of letting AI hand-roll a toast component or install an abandoned package.
-- **[prototype](https://aiforui.dev/skills/prototype)** — Build multiple different versions of a UI piece you describe and go through them using a switcher.
-- **[mobile-native](https://aiforui.dev/skills/mobile-native)** — Make your web app feel native on a phone: sticky hover states, tap highlight flashes, the 100vh bug, inputs that zoom the page, laggy taps, safe areas, and the rest of the small fixes that separate a website from an app.
-- **[break-ui](https://aiforui.dev/skills/break-ui)** — Try to break the UI you built with worst-case data: long names, unusual emails, one-letter names, huge counts, empty lists, long labels.
-- **[learn-taste](https://aiforui.dev/skills/learn-taste)** — Run it at the end of a session. It collects every design correction you made, including the edits you made yourself, and turns each one into a rule with its reason in your `DESIGN.md`, so the next agent doesn’t make the same mistake.
-- **[ask-emil](https://aiforui.dev/skills/ask-emil)** — Not sure which skill to use? Describe your situation and it points you to the right skill, or the right sequence of them, from idea to shipped.
-- **[ask-sonner](https://aiforui.dev/skills/ask-sonner)** — Your guide to working with [Sonner](https://sonner.emilkowal.ski), my toast library. Contains setup, styling, recipes, and fixes for the most common issues.
+The repo is a Skills source: `.claude-plugin/plugin.json` lists the three folders under `skills/`. Pin it by commit, or copy a skill's folder into `.claude/skills/`.
